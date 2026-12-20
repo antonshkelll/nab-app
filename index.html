@@ -2,6 +2,26 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<script src="/telegram-web-app.js?v=20261221"></script>
+<script>
+(function () {
+  function report(stage) {
+    try { fetch('/index.html?launchcheck=' + stage, {cache:'no-store', credentials:'omit'}).catch(function () {}); } catch (_) {}
+  }
+  report('html');
+  try {
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      report('ready');
+    }
+  } catch (_) { report('ready-error'); }
+  window.addEventListener('error', function (e) {
+    report(e.target && e.target.tagName ? 'resource-error' : 'js-error');
+  }, true);
+  window.addEventListener('DOMContentLoaded', function () { report('dom'); });
+})();
+</script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#112622">
 <meta name="format-detection" content="telephone=no">
@@ -10,8 +30,7 @@
 <link rel="preload" as="font" type="font/woff" href="assets/fonts/caviar-dreams.woff" crossorigin>
 <link rel="preload" as="image" href="assets/brand/logo-nab.png" crossorigin="anonymous">
 <link rel="preload" as="image" href="assets/brand/logo-label.png" crossorigin="anonymous">
-<link rel="stylesheet" href="styles.css?v=20261103-5">
-<script src="/telegram-web-app.js?v=20261221"></script>
+<link rel="stylesheet" href="styles.css?v=20261221-2">
 </head>
 <body>
 
@@ -91,6 +110,6 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>window.APP_VER = "3.0";</script>
-<script src="app.js?v=20261103-5"></script>
+<script src="app.js?v=20261221-2"></script>
 </body>
 </html>
