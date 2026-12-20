@@ -5,20 +5,33 @@
 <script src="/telegram-web-app.js?v=20261221"></script>
 <script>
 (function () {
+  var pending = [];
   function report(stage) {
-    try { fetch('/index.html?launchcheck=' + stage, {cache:'no-store', credentials:'omit'}).catch(function () {}); } catch (_) {}
+    try { fetch('/index.html?launchcheck=' + stage, {cache:'no-store'}).catch(function () {}); } catch (_) {}
   }
-  report('html');
-  try {
-    if (window.Telegram && window.Telegram.WebApp) {
-      window.Telegram.WebApp.ready();
-      report('ready');
-    }
-  } catch (_) { report('ready-error'); }
+  function ready() {
+    try { if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.ready(); } catch (_) {}
+  }
+  function resume(stage) {
+    pending.forEach(clearTimeout);
+    pending = [];
+    if (document.visibilityState === 'hidden') return;
+    ready();
+    report(stage);
+    // A resumed native WebView can attach its bridge after pageshow.
+    [250, 1000, 2500].forEach(function (ms) { pending.push(setTimeout(ready, ms)); });
+  }
+  window.addEventListener('pageshow', function () { resume('pageshow'); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) resume('visible');
+    else { pending.forEach(clearTimeout); pending = []; }
+  });
+  window.addEventListener('DOMContentLoaded', function () { resume('dom'); });
   window.addEventListener('error', function (e) {
     report(e.target && e.target.tagName ? 'resource-error' : 'js-error');
   }, true);
-  window.addEventListener('DOMContentLoaded', function () { report('dom'); });
+  try { if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.onEvent('activated', function () { resume('activated'); }); } catch (_) {}
+  resume('html');
 })();
 </script>
 
@@ -30,7 +43,7 @@
 <link rel="preload" as="font" type="font/woff" href="assets/fonts/caviar-dreams.woff" crossorigin>
 <link rel="preload" as="image" href="assets/brand/logo-nab.png" crossorigin="anonymous">
 <link rel="preload" as="image" href="assets/brand/logo-label.png" crossorigin="anonymous">
-<link rel="stylesheet" href="styles.css?v=20261221-2">
+<link rel="stylesheet" href="styles.css?v=20261221-3">
 </head>
 <body>
 
@@ -110,6 +123,6 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>window.APP_VER = "3.0";</script>
-<script src="app.js?v=20261221-2"></script>
+<script src="app.js?v=20261221-3"></script>
 </body>
 </html>
