@@ -2,38 +2,63 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<script src="/telegram-web-app.js?v=20261221"></script>
 <script>
 (function () {
-  var pending = [];
-  function report(stage) {
-    try { fetch('/index.html?launchcheck=' + stage, {cache:'no-store'}).catch(function () {}); } catch (_) {}
+  var id = Math.random().toString(36).slice(2, 12);
+  var source = /[?&]launch=/.test(location.search) ? 'menu' : 'root';
+  function mark(stage) {
+    try {
+      fetch('/_launch/nab/' + source + '/' + id + '/' + stage,
+        {cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true}).catch(function () {});
+    } catch (_) {}
   }
+  mark('start');
+  var retry, timer;
   function ready() {
-    try { if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.ready(); } catch (_) {}
+    try {
+      var app = window.Telegram && window.Telegram.WebApp;
+      if (app) app.ready();
+    } catch (_) { mark('ready-error'); }
   }
   function resume(stage) {
-    pending.forEach(clearTimeout);
-    pending = [];
-    if (document.visibilityState === 'hidden') return;
+    clearTimeout(retry);
     ready();
-    report(stage);
-    // A resumed native WebView can attach its bridge after pageshow.
-    [250, 1000, 2500].forEach(function (ms) { pending.push(setTimeout(ready, ms)); });
+    mark(stage);
+    retry = setTimeout(ready, 750);
   }
-  window.addEventListener('pageshow', function () { resume('pageshow'); });
+  window.addEventListener('pageshow', function (e) { resume(e.persisted ? 'restored' : 'shown'); });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) resume('visible');
-    else { pending.forEach(clearTimeout); pending = []; }
+    else clearTimeout(retry);
   });
-  window.addEventListener('DOMContentLoaded', function () { resume('dom'); });
   window.addEventListener('error', function (e) {
-    report(e.target && e.target.tagName ? 'resource-error' : 'js-error');
+    if (e.target === window) mark('js-error');
+    else if (e.target.tagName === 'SCRIPT') mark('script-error');
   }, true);
-  try { if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.onEvent('activated', function () { resume('activated'); }); } catch (_) {}
-  resume('html');
+  window.addEventListener('unhandledrejection', function () { mark('rejection'); });
+  window.addEventListener('load', function () { clearTimeout(timer); });
+  timer = setTimeout(function () { mark('slow'); }, 8000);
+  window.onMiniAppSDK = function () {
+    var app = window.Telegram && window.Telegram.WebApp;
+    if (!app) { mark('sdk-missing'); return; }
+    resume(app.initData ? 'sdk-session' : 'sdk-outside');
+    try { app.onEvent('activated', function () { resume('activated'); }); } catch (_) {}
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    var tries = 0;
+    function inspect() {
+      var screen = document.querySelector('#view > *, .screen.is-active');
+      if (screen && !document.getElementById('intro') && screen.getBoundingClientRect().height > 0) {
+        resume('rendered');
+      } else if (++tries < 40) setTimeout(inspect, 200);
+      else mark('render-timeout');
+    }
+    requestAnimationFrame(inspect);
+  });
 })();
 </script>
+<script src="/telegram-web-app.js?v=20261221"></script>
+<script>window.onMiniAppSDK();</script>
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#112622">
